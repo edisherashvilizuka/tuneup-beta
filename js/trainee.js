@@ -42,7 +42,11 @@ export async function loadTrainee() {
   S.cal = null; S.chat = null; S.notifs = null; await Promise.all([loadUnread(), loadChatIndex().catch(() => {})]);
 }
 function itemsFor(day) { return (S.plan ? S.plan.items : []).filter(i => i.day === day); }
-function doneSet() { return new Set((S.today.logs || []).filter(l => l.kind === 'exercise').map(l => l.ref)); }
+// 15 Dec QA (iPhone): quick ticks made the screen shake and lag — every tick waited for the server, then redrew the whole
+// screen from data that did not have the other ticks yet (they flickered off and on). Ticks in flight are kept here, the
+// counter updates in place, and the screen is redrawn once, after the last save.
+const PENDING = {};
+function doneSet() { const s = new Set((S.today.logs || []).filter(l => l.kind === 'exercise').map(l => l.ref)); Object.keys(PENDING).forEach(id => { if (PENDING[id]) s.add(id); else s.delete(id); }); return s; }
 function itemLine(i) { return [i.sets + ' × ' + repsTxt(i.reps), loadTxt(i.load)].filter(Boolean).join(' · '); }
 function videoBtn(x) { return x && x.video_url ? '<a class="btn xs sec" href="' + esc(x.video_url) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' + I.video + ' ' + t('Video') + '</a>' : ''; }
 function videoDot(x) { return howBtn(x); }   // 24 Nov: the in-app video when there is one (videos.js), else the How-to link
@@ -64,10 +68,19 @@ function goalsCard() {
   const cols = ['--c-carbs', '--c-water', '--c-kcal', '--c-protein'];
   return '<div class="card"><div class="eyebrow">' + (isSolo() ? t('Your goals') : t('Goals from {name}', { name: firstName(((S.pair || {}).coach || {}).name) })) + '</div>' + gs.map((g, i) => '<div class="goal' + (g.done ? ' done' : '') + '"><span class="gdot" style="background:var(' + (g.done ? '--c-water' : cols[i % cols.length]) + ')"></span><span class="grow">' + esc(g.text) + '</span>' + (g.done ? '<span class="tag ok">' + t('done') + '</span>' : '') + '</div>').join('') + '</div>';
 }
+let ticking = 0;
+function syncWorkoutCount() {
+  const c = document.querySelector('[data-ev="wdone"] .row .mute.small'); if (!c) return;
+  const items = itemsFor(weekdayOf()); const done = doneSet(); c.textContent = t('{n} of {m}', { n: items.filter(i => done.has(i.id)).length, m: items.length });
+}
 A.tick = async (id) => {
-  const done = doneSet(); const now = !done.has(id); tickNow(id, now);
-  try { await db.setExerciseDone(S.me.id, S.today.day, id, now); S.today.logs = await db.logsForDay(S.me.id, S.today.day); rerender(); }
-  catch (e) { tickNow(id, !now); rerender(); toast(t('Could not save — try again'), 'err'); }
+  const now = !doneSet().has(id); PENDING[id] = now; tickNow(id, now); syncWorkoutCount(); ticking++;
+  try { await db.setExerciseDone(S.me.id, S.today.day, id, now); }
+  catch (e) { delete PENDING[id]; tickNow(id, !now); syncWorkoutCount(); toast(t('Could not save — try again'), 'err'); }
+  if (--ticking) return;                                   // more ticks on the way: one redraw after the last one
+  try { S.today.logs = await db.logsForDay(S.me.id, S.today.day); } catch (e) {}
+  if (ticking) return;
+  Object.keys(PENDING).forEach(k => delete PENDING[k]); rerender();
 };
 
 function coachCard() {
