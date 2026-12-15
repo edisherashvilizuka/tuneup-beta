@@ -625,3 +625,6 @@ html[lang="ka"] .tabbar button { letter-spacing: -0.02em; }
 .vbrow{flex-direction:row;align-items:center;gap:12px;padding:10px 12px}
 .vbrow .bar{margin-top:6px}
 .vthumb{width:46px;height:64px;border-radius:8px;object-fit:cover;background:var(--a-line2);flex:none;display:block}
+/* 15 Dec QA: language switch on the sign-up steps — top right of the page, above the steps bar */
+.signlang{display:flex;justify-content:flex-end;margin:-6px 0 -2px}
+.signlang .segc{width:104px!important}

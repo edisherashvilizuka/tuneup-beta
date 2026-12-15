@@ -104,8 +104,25 @@ if (isNative) {
 // Phone keyboard: iPhone does not shrink the page when the keyboard opens — it slides the whole view up and sometimes
 // leaves it there after the keyboard closes. Size and place the app to the part of the screen that is really visible
 // (CSS variables --vvh / --vvtop, used in the phone layout). Not while zoomed in with two fingers.
+// 15 Dec QA (iPhone): typing made the screen shake (the size followed every frame of the keyboard's slide and iPhone's own
+// scrolling), and the keyboard bar covered the field being typed in. Now the app waits until the keyboard has settled,
+// takes the view back to the top (the app scrolls inside itself), sizes itself once, and then scrolls the field being
+// typed in to the middle of what is visible.
 (function fitViewport() {
-  const vv = window.visualViewport; if (!vv) return; const r = document.documentElement.style;
-  const fit = () => { if (Math.abs(vv.scale - 1) > 0.01) { r.removeProperty('--vvh'); r.removeProperty('--vvtop'); return; } r.setProperty('--vvh', Math.round(vv.height) + 'px'); r.setProperty('--vvtop', Math.round(vv.offsetTop) + 'px'); };
-  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+  const vv = window.visualViewport; if (!vv) return; const r = document.documentElement.style; let tm = 0, last = '';
+  const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest('#app') ? a : null; };
+  const show = (el) => { if (!el || !el.isConnected) return; const b = el.getBoundingClientRect(); const top = 56, bottom = vv.height - 16; if (b.top < top || b.bottom > bottom) { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); } } };
+  const settle = () => {
+    if (Math.abs(vv.scale - 1) > 0.01) { r.removeProperty('--vvh'); r.removeProperty('--vvtop'); last = ''; return; }
+    if (window.scrollY || vv.offsetTop) { try { window.scrollTo(0, 0); } catch (e) {} }
+    requestAnimationFrame(() => {
+      const h = Math.round(vv.height) + 'px', top = Math.round(Math.max(0, vv.offsetTop)) + 'px';
+      if (h + top !== last) { r.setProperty('--vvh', h); r.setProperty('--vvtop', top); last = h + top; }
+      const a = typing(); if (a) requestAnimationFrame(() => show(a));
+    });
+  };
+  const later = () => { clearTimeout(tm); tm = setTimeout(settle, 140); };
+  vv.addEventListener('resize', later); vv.addEventListener('scroll', later);
+  document.addEventListener('focusin', (e) => { const el = e.target; if (el && /^(INPUT|TEXTAREA)$/.test(el.tagName)) setTimeout(() => { if (document.activeElement === el) show(el); }, 420); });
+  settle();
 })();

@@ -2,7 +2,7 @@
 // train?") and coaches (5 profile steps incl. My plans and free hours), plus the older invite paths (a coach's client
 // invite link pairs at once; an admin coach invite skips the review).
 import { t, esc, LANG, OPTS, dayName } from './i18n.js';
-import { SCREENS, A, I, go, back, root, replace, rerender, toast, busy, val, field, chips, avatar, sheet, closeSheet } from './ui.js';
+import { SCREENS, A, I, go, back, root, replace, rerender, toast, busy, val, field, chips, avatar, sheet, closeSheet, langToggle } from './ui.js';
 import * as db from './db.js';
 import { S, clearInvite, clearSignup } from './state.js';
 import { attachBlock, saveAttachments } from './attach.js';
@@ -12,6 +12,8 @@ import { shrink } from './attach.js';
 let afterOnboard = () => {};
 export function onOnboarded(fn) { afterOnboard = fn; }
 function d() { return S.draft; }
+// 15 Dec QA: a language switch on every sign-up step (before, only the welcome screen had one). What was typed is kept.
+A.signLang = (l) => { if (S.draft) { keepAll(); if (S.draft.cp) csKeep(); } A.lang(l); if (S.me && S.me.id) db.updateProfile(S.me.id, { lang: LANG.cur }).catch(() => {}); };
 function stepsBar(n, m) { return '<div class="steps" style="margin-bottom:6px">' + Array.from({ length: m }, (_, i) => '<i class="' + (i < n ? 'on' : '') + '"></i>').join('') + '</div>'; }
 function keepFields(ids) { ids.forEach(id => { const el = document.getElementById(id); if (el) d()[id] = id === 'weight_kg' ? el.value.trim().replace(',', '.') : el.value; }); }   // "84,5" from a Georgian keypad = 84.5
 function segc(id, opts, cur, action) { return '<div class="segc">' + Object.keys(opts).map(k => '<button type="button" class="' + (cur === k ? 'on' : '') + '" onclick="A.' + action + '(\'' + id + '\',\'' + k + '\')">' + esc(t(opts[k])) + '</button>').join('') + '</div>'; }
@@ -281,3 +283,9 @@ function friendly(e) {
   if (/consent/.test(m)) return t('Please accept the data notice first.');
   return t('Something went wrong — try again.');
 }
+// 15 Dec QA: every sign-up step shows the language switch at the top right of the page (in the header it squeezed the
+// longer titles on small phones)
+['q1', 'q2', 'q3', 'q4', 'howTrain', 'coachSetup', 'cs2', 'cs3', 'cs4', 'cs5', 'pickRole'].forEach(k => {
+  const f = SCREENS[k]; if (!f) return;
+  SCREENS[k] = (...a) => { const v = f(...a); if (v && typeof v.body === 'string') v.body = '<div class="signlang">' + langToggle('signLang') + '</div>' + v.body; return v; };
+});

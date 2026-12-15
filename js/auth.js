@@ -118,7 +118,7 @@ A.legal = (sec) => { const ka = LANG.cur === 'ka'; openOutside(publicUrl('legal.
 
 // an invite typed by hand (the store app cannot open invite links yet; also handy when a link gets mangled)
 A.inviteCodeSheet = () => sheet('<div class="h2">' + t('Invite code') + '</div><p class="lead">' + t('The 8 letters and numbers at the end of the invite link your coach sent you.') + '</p>' +
-  field(t('Code'), 'inv_code', '', { ph: 'ABCD2345', attrs: ' autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="40"' }) + '<div class="err" id="err"></div>' +
+  field(t('Code'), 'inv_code', '', { voice: false, ph: 'ABCD2345', attrs: ' autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="40"' }) + '<div class="err" id="err"></div>' +
   '<button class="btn" onclick="A.inviteCodeUse()">' + t('Continue') + '</button><button class="btn sec" onclick="A.closeSheet()">' + t('Cancel') + '</button>');
 A.inviteCodeUse = async () => {
   const raw = String(val('inv_code') || '').trim(); const m = raw.match(/[?&](invite|coach)=([A-Za-z0-9]+)/);
