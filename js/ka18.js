@@ -57,5 +57,6 @@ export const KA18 = {
   'The default video for every exercise': 'ძირითადი ვიდეო თითოეული ვარჯიშისთვის',
   'Your exercise videos': 'შენი ვარჯიშის ვიდეოები',
   'Your own how-to video for each exercise — your clients see it instead of the Tune Up one': 'შენი ინსტრუქციული ვიდეო თითოეულ ვარჯიშზე — კლიენტები მას Tune Up-ის ვიდეოს ნაცვლად ხედავენ',
-  'Coach\'s exercise videos': 'მწვრთნელის ვარჯიშის ვიდეოები'
+  'Coach\'s exercise videos': 'მწვრთნელის ვარჯიშის ვიდეოები',
+  'Writing down what you said…': 'ვწერ, რაც თქვი…'
 };

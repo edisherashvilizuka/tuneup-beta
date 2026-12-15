@@ -131,6 +131,14 @@ export const liveSpeech = () => !!(SR && LANG.cur === 'ka' && !isIOS() && !isNat
 let srFailed = false;                              // the phone's recognition failed once (no network to Google, language missing) → record instead
 function mime() { for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg']) if (MR && MR.isTypeSupported && MR.isTypeSupported(m)) return m; return ''; }
 function micBtn(id) { return document.getElementById(id + '_mic'); }
+// 15 Dec QA (iPhone): after recording, nothing showed that the words were on their way — it looked stuck. While the clip
+// is being written down: the mic spins (and can't be tapped twice) and the field says so and shimmers.
+function transcribing(id, on) {
+  const b = micBtn(id); if (b) { b.classList.toggle('busy', !!on); b.disabled = !!on; b.innerHTML = on ? '<span class="vspin" aria-hidden="true"></span>' : I.mic; b.title = on ? t('Writing down what you said…') : ''; }
+  const el = document.getElementById(id); if (!el) return;
+  if (on) { if (el.dataset.ph == null) el.dataset.ph = el.getAttribute('placeholder') || ''; el.setAttribute('placeholder', t('Writing down what you said…')); el.classList.add('vbusy'); }
+  else { if (el.dataset.ph != null) { el.setAttribute('placeholder', el.dataset.ph); delete el.dataset.ph; } el.classList.remove('vbusy'); }
+}
 function setLive(id, on, label) { const b = micBtn(id); if (!b) return; b.classList.toggle('live', !!on); b.innerHTML = on ? I.stop : I.mic; b.title = label || ''; }
 function putText(id, text) {
   const el = document.getElementById(id); if (!text) return;
@@ -155,7 +163,7 @@ async function recordClip(id) {
       if (stream) { stream.getTracks().forEach(tr => tr.stop()); stream = null; }
       setLive(id, false);
       if (blob.size < 1500) { toast(t('Could not hear that — try again or type it.'), 'err'); return; }
-      const b = micBtn(id); if (b) { b.classList.add('busy'); b.innerHTML = I.dots; }
+      transcribing(id, true);
       try {
         const dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('read')); r.readAsDataURL(blob); });
         const secs = Math.round((Date.now() - recStart) / 100) / 10;
@@ -164,7 +172,7 @@ async function recordClip(id) {
       } catch (e) {
         if (e.status === 503 && SR) { toast(t('Voice notes are not switched on yet — using the phone’s own speech instead.')); listenSR(id); }
         else toast(e.status === 429 ? t('Too many voice notes — try again in a few minutes.') : t('Could not transcribe — try again or type it.'), 'err');   // the server's words are English; say it in the app's language
-      } finally { const b2 = micBtn(id); if (b2) { b2.classList.remove('busy'); if (!sr) b2.innerHTML = I.mic; } }
+      } finally { transcribing(id, false); if (sr) setLive(id, true, t('Tap to stop')); }
       void kind;
     };
     rec.start(250); recStart = Date.now(); setLive(id, true, t('Tap to stop'));

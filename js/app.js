@@ -5,7 +5,7 @@ import { root, go, back, NAV, setTabs, toast, A, rerender, refreshBadges } from 
 import * as db from './db.js';
 import { S, readInviteFromUrl, clearInvite, forgetInvite, readSignup, clearSignup } from './state.js';
 import { onSignedIn } from './auth.js';
-import { onOnboarded, prefillTrainee, restoredDraft, dropDraft } from './onboard.js';
+import { onOnboarded, prefillTrainee, restoredDraft, dropDraft, resumeSignup } from './onboard.js';
 import { traineeTabs, loadTrainee } from './trainee.js';
 import { COACH_TABS, loadCoach } from './coach.js';
 import { ADMIN_TABS, loadAdmin } from './admin.js';
@@ -40,19 +40,20 @@ async function afterSignIn() {
   if (!S.me.consent_at) { root('consent'); return; }
   // pending invite?
   if (S.invite) {
-    if (S.invite.kind === 'coach' && !S.me.role && S.invite.info && S.invite.info.valid) { S.draft = restoredDraft({ name: S.me.name || '' }); root('coachSetup'); return; }
+    if (S.invite.kind === 'coach' && !S.me.role && S.invite.info && S.invite.info.valid) { S.draft = restoredDraft({ name: S.me.name || '' }); resumeSignup('coach'); return; }
     if (S.invite.kind === 'client' && (!S.me.role || S.me.role === 'trainee') && S.invite.info && S.invite.info.valid) {
       let paired = false;
       if (S.me.role === 'trainee') { try { const p = await db.myCoachPair(uid); paired = !!(p && p.status === 'active'); } catch (e) {} }
-      if (!paired) { S.draft = { name: S.me.name || '' }; await prefillTrainee(); root('traineeJoin'); return; }
+      if (!paired) { S.draft = S.me.role ? { name: S.me.name || '' } : restoredDraft({ name: S.me.name || '' }); await prefillTrainee(); resumeSignup('trainee'); return; }
       toast(t('You already have a coach'), 'err');
     }
     clearInvite();
   }
   if (!S.me.role) {
     // public sign-up: the role chosen on the welcome screen leads straight into its steps; otherwise pick one
-    if (S.signup && S.signup.role === 'coach') { S.draft = restoredDraft({ name: S.me.name || '' }); root('coachSetup'); return; }
-    if (S.signup && S.signup.role === 'trainee') { S.draft = restoredDraft({ name: S.me.name || '' }); root('q1'); return; }
+    // 15 Dec QA: coming back mid sign-up (app closed) goes straight back to the step the person was on, answers kept
+    const dr = restoredDraft({ name: S.me.name || '' }); const role = (S.signup && S.signup.role) || dr._role;
+    if (role === 'coach' || role === 'trainee') { S.draft = (!dr._role || dr._role === role) ? dr : { name: S.me.name || '' }; resumeSignup(role); return; }
     root('pickRole'); return;
   }
   clearSignup(); dropDraft();
@@ -123,6 +124,23 @@ if (isNative) {
   };
   const later = () => { clearTimeout(tm); tm = setTimeout(settle, 140); };
   vv.addEventListener('resize', later); vv.addEventListener('scroll', later);
+  // 15 Dec QA recheck (iPhone): the field still reached its place in jumps — iPhone first slid the whole page up by
+  // itself, then the app moved it back. On iPhone a tap on a text field now focuses it without that slide, and the app
+  // alone scrolls the field into view, smoothly. A finger that moved (scrolling) is not a tap.
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) {
+    let sx = 0, sy = 0, st = 0;
+    document.addEventListener('touchstart', (e) => { const p = e.touches && e.touches[0]; if (p) { sx = p.clientX; sy = p.clientY; st = Date.now(); } }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      const el = e.target && e.target.closest ? e.target.closest('input,textarea') : null;
+      if (!el || el === document.activeElement || el.disabled || el.readOnly || !el.closest('#app')) return;
+      if (/^(checkbox|radio|file|range|color|date|time|datetime-local|month|week|submit|button)$/i.test(el.type || '')) return;
+      const p = e.changedTouches && e.changedTouches[0]; if (!p || Math.abs(p.clientX - sx) > 10 || Math.abs(p.clientY - sy) > 10 || Date.now() - st > 800) return;
+      e.preventDefault();
+      try { el.focus({ preventScroll: true }); } catch (x) { el.focus(); }
+      try { const n = (el.value || '').length; el.setSelectionRange(n, n); } catch (x) {}   // e-mail / number fields have no caret position
+    }, { passive: false });
+  }
   document.addEventListener('focusin', (e) => { const el = e.target; if (el && /^(INPUT|TEXTAREA)$/.test(el.tagName)) setTimeout(() => { if (document.activeElement === el) show(el); }, 420); });
   settle();
 })();

@@ -4,7 +4,7 @@
 import { t, esc, LANG, OPTS, dayName } from './i18n.js';
 import { SCREENS, A, I, go, back, root, replace, rerender, toast, busy, val, field, chips, avatar, sheet, closeSheet, langToggle } from './ui.js';
 import * as db from './db.js';
-import { S, clearInvite, clearSignup } from './state.js';
+import { S, clearInvite, clearSignup, setSignup } from './state.js';
 import { attachBlock, saveAttachments } from './attach.js';
 import { plansListHtml } from './plans.js';
 import { shrink } from './attach.js';
@@ -22,7 +22,7 @@ A.togMany = (k, v) => { keepAll(); const a = d()[k] = d()[k] || []; const i = a.
 function keepAll() { keepFields(['name', 'age', 'weight_kg', 'height_cm', 'goal_detail', 'injuries', 'allergies', 'budget_min', 'budget_max', 'pitch', 'gym', 'district', 'years', 'links']); persistDraft(); }
 // 16 Nov QA: closing the app halfway through sign-up lost every answer. The answers are kept on the phone (per account)
 // until the sign-up is finished; app.js restores them when the person comes back.
-const DRAFT_KEYS = ['name', 'sex', 'age', 'weight_kg', 'height_cm', 'experience', 'goal', 'goal_detail', 'injuries', 'eating_style', 'allergies', 'days', 'time_of_day', 'place', 'format', 'budget_min', 'budget_max', 'district', 'coach_gender', 'mode', 'pitch', 'gym', 'years', 'links', 'specialties', 'online', 'cp', 'plans'];   // cp + plans: the coach sign-up (16 Nov QA C1)
+const DRAFT_KEYS = ['_role', '_step', 'name', 'sex', 'age', 'weight_kg', 'height_cm', 'experience', 'goal', 'goal_detail', 'injuries', 'eating_style', 'allergies', 'days', 'time_of_day', 'place', 'format', 'budget_min', 'budget_max', 'district', 'coach_gender', 'mode', 'pitch', 'gym', 'years', 'links', 'specialties', 'online', 'cp', 'plans'];   // cp + plans: the coach sign-up (16 Nov QA C1)
 const draftKey = () => 'tuneup-signup-draft:' + ((S.me && S.me.id) || '');
 // C2: only while the account has no role yet, so a finished sign-up never leaves answers behind on a shared phone
 export function persistDraft() { if (!S.me || S.me.role) return; try { const x = d() || {}; const o = {}; DRAFT_KEYS.forEach(k => { if (x[k] != null && x[k] !== '') o[k] = x[k]; }); localStorage.setItem(draftKey(), JSON.stringify(o)); } catch (e) {} }
@@ -272,7 +272,15 @@ SCREENS.pickRole = () => ({ title: t('Welcome to Tune Up'), tabs: false, back: f
   '<div class="card tap" onclick="A.startAs(\'coach\')"><div class="row between"><div class="h3">' + t('I am a coach') + '</div>' + I.chev + '</div><div class="s">' + t('Set up your profile and plans; the Tune Up team reviews it within a day or two.') + '</div></div>' +
   '<div class="mute small">' + t('Signed in as {email}', { email: (S.session && S.session.user && S.session.user.email) || '' }) + '</div>' +
   '<button class="btn sec" onclick="A.signOut()">' + I.logout + ' ' + t('Sign out') + '</button>' });
-A.startAs = (role) => { S.draft = { name: (S.me && S.me.name) || '' }; root(role === 'coach' ? 'coachSetup' : 'q1'); };
+// 15 Dec QA (iPhone): closing the app mid sign-up and coming back started from an empty step 1 — the "train or coach"
+// choice threw the saved answers away. Now the same role picks up the saved answers and the step the person was on.
+A.startAs = (role) => { const dr = restoredDraft({ name: (S.me && S.me.name) || '' }); S.draft = (!dr._role || dr._role === role) ? dr : { name: (S.me && S.me.name) || '' }; setSignup(role); resumeSignup(role); };
+const ORDER = { trainee: ['q1', 'q2', 'q3', 'q4', 'howTrain'], coach: ['coachSetup', 'cs2', 'cs3', 'cs4', 'cs5'] };
+// open the first step, then the steps up to the one the person was on (so Back still walks through them)
+export function resumeSignup(role) {
+  const order = ORDER[role === 'coach' ? 'coach' : 'trainee']; const at = Math.max(0, order.indexOf((S.draft && S.draft._step) || ''));
+  root(order[0]); for (let i = 1; i <= at; i++) go(order[i], {}, { anim: i === at ? 'fade' : null });
+}
 
 function friendly(e) {
   const m = (e && e.message) || '';
@@ -287,5 +295,9 @@ function friendly(e) {
 // longer titles on small phones)
 ['q1', 'q2', 'q3', 'q4', 'howTrain', 'coachSetup', 'cs2', 'cs3', 'cs4', 'cs5', 'pickRole'].forEach(k => {
   const f = SCREENS[k]; if (!f) return;
-  SCREENS[k] = (...a) => { const v = f(...a); if (v && typeof v.body === 'string') v.body = '<div class="signlang">' + langToggle('signLang') + '</div>' + v.body; return v; };
+  SCREENS[k] = (...a) => {
+    const v = f(...a); if (v && typeof v.body === 'string') v.body = '<div class="signlang">' + langToggle('signLang') + '</div>' + v.body;
+    if (k !== 'pickRole' && S.draft && S.me && !S.me.role && S.draft._step !== k) { S.draft._step = k; S.draft._role = ORDER.coach.includes(k) ? 'coach' : 'trainee'; persistDraft(); }   // 15 Dec QA: resume here after the app is closed
+    return v;
+  };
 });

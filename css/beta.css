@@ -628,3 +628,10 @@ html[lang="ka"] .tabbar button { letter-spacing: -0.02em; }
 /* 15 Dec QA: language switch on the sign-up steps — top right of the page, above the steps bar */
 .signlang{display:flex;justify-content:flex-end;margin:-6px 0 -2px}
 .signlang .segc{width:104px!important}
+/* 15 Dec QA: voice note being written down — spinning mic + shimmering field */
+.vwrap .vmic.busy,.composer .side.busy{background:var(--c-tune);color:#fff;border-color:transparent;opacity:1}
+.vspin{width:16px;height:16px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;display:inline-block;animation:vspin .8s linear infinite}
+@keyframes vspin{to{transform:rotate(360deg)}}
+.input.vbusy,.composer input.vbusy{background-image:linear-gradient(90deg,transparent 0%,rgba(150,120,200,.14) 50%,transparent 100%);background-size:200% 100%;background-repeat:no-repeat;animation:vshim 1.3s linear infinite}
+@keyframes vshim{from{background-position:150% 0}to{background-position:-50% 0}}
+
