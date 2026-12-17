@@ -60,5 +60,7 @@ export const KA18 = {
   'Coach\'s exercise videos': 'მწვრთნელის ვარჯიშის ვიდეოები',
   'Writing down what you said…': 'ვწერ, რაც თქვი…',
   'Stop': 'შეჩერება',
-  'Stopped.': 'შევჩერდი.'
+  'Stopped.': 'შევჩერდი.',
+  'App': 'აპი',
+  'Back to the app': 'აპზე დაბრუნება'
 };

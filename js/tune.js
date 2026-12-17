@@ -5,7 +5,7 @@
 import { thinking } from './motion.js';
 import { plusLocked, plusLockCard } from './billing.js';
 import { t, esc, LANG, firstName, isoDate } from './i18n.js';
-import { SCREENS, A, I, rerender, toast, cur } from './ui.js';
+import { SCREENS, A, I, rerender, toast, cur, worldOrb } from './ui.js';
 import * as db from './db.js';
 import { S, coachPair } from './state.js';
 import { track } from './chat.js';
@@ -80,7 +80,7 @@ SCREENS.tune = (params) => {
   const body = '<div class="chat">' + (st.loaded ? saved : '') + '<div class="msg them">' + esc(intro) + '</div>' + exHtml + st.msgs.map(m => bubble(st, m)).join('') +
     (!st.loaded ? thinking(t('Loading…')) : '') + (st.busy ? thinking(t('Tune is thinking…')) : '') + '</div>';
   return { title: 'Tune', sub: name ? t('about {name}', { name: firstName(name) }) : t('Your assistant'), tabs: false, body,
-    footer: composerHtml('tq', { placeholder: t('Write to Tune'), maxlength: 1000, send: 'A.askTune(' + (client ? "'" + client + "'" : '') + ')', busy: st.busy, stop: 'A.stopTune()' }),
+    footer: composerHtml('tq', { placeholder: t('Write to Tune'), maxlength: 1000, send: 'A.askTune(' + (client ? "'" + client + "'" : '') + ')', busy: st.busy, stop: 'A.stopTune()' }) + '<div class="worldbar">' + worldOrb(true) + '</div>',
     after: async () => {
       const inp = document.getElementById('tq'); if (inp) { composerKeys('tq', () => A.askTune(client)); if (!st.busy && st.msgs.length && st.focusInput && !touchKeyboard()) { inp.focus(); st.focusInput = false; } } renderPending('tq');
       const b = document.getElementById('body'); if (b) b.scrollTop = b.scrollHeight;

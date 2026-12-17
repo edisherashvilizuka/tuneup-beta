@@ -28,6 +28,7 @@ export const I = {
   mail: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
   play: '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4l8.4-5.2z" fill="currentColor"/></svg>',
   video: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>',
+  grid: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>',
   spark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM5 18l.7 1.8L7.5 20.5l-1.8.7L5 23l-.7-1.8-1.8-.7 1.8-.7z"/></svg>',
   dot: '<svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg>',
   camera: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
@@ -101,9 +102,22 @@ export function render(anim) {
   if (v.after) v.after();
 }
 
+// 17 Dec (Zuka, option B): the main toggle between the two worlds — a raised lilac Tune orb in the middle of the tab bar on
+// every app screen; inside Tune the same spot holds a dark "App" orb that goes back. Shown to coaches and to trainees with
+// an active coach or Tune program (the same people who had the Tune button in the header).
+export const tuneWorld = () => !!(S.me && (S.me.role === 'coach' || (S.me.role === 'trainee' && S.pair && S.pair.status === 'active')));
+export function worldOrb(app) {
+  return app ? '<button type="button" class="worldorb app" onclick="A.toApp()" aria-label="' + esc(t('Back to the app')) + '"><span class="orb">' + I.grid + '</span><span class="lbl">' + esc(t('App')) + '</span></button>'
+    : '<button type="button" class="worldorb" onclick="A.go(\'tune\')" aria-label="Tune"><span class="orb">' + I.spark + '</span><span class="lbl">Tune</span></button>';
+}
+A.toApp = () => { if (NAV.stack.length > 1) A.back(); else if (NAV.tabs.length) A.setTab(NAV.tabs[0].id); };
 function tabbar() {
-  return '<div class="tabbar">' + NAV.tabs.map(tb => '<button class="' + (NAV.tab === tb.id ? 'on' : '') + '" onclick="A.setTab(\'' + tb.id + '\')"><span class="ico">' + I[tb.ico] + '</span>' + esc(t(tb.label)) +
-    (tb.badge && tb.badge() ? '<span class="badge">' + tb.badge() + '</span>' : '') + '</button>').join('') + '</div>';
+  const btn = tb => '<button class="' + (NAV.tab === tb.id ? 'on' : '') + '" onclick="A.setTab(\'' + tb.id + '\')"><span class="ico">' + I[tb.ico] + '</span>' + esc(t(tb.label)) +
+    (tb.badge && tb.badge() ? '<span class="badge">' + tb.badge() + '</span>' : '') + '</button>';
+  if (!tuneWorld()) return '<div class="tabbar">' + NAV.tabs.map(btn).join('') + '</div>';
+  const k = Math.floor(NAV.tabs.length / 2);
+  // every tab gets the same width: the side with 3 tabs is wider than the side with 2
+  return '<div class="tabbar orbbar" style="grid-template-columns:minmax(0,' + k + 'fr) 72px minmax(0,' + (NAV.tabs.length - k) + 'fr)"><div class="tside">' + NAV.tabs.slice(0, k).map(btn).join('') + '</div>' + worldOrb(false) + '<div class="tside">' + NAV.tabs.slice(k).map(btn).join('') + '</div></div>';
 }
 // new notifications / unread counts arrived in the background: update the bell dot and the tab badges only, so whatever
 // the person is reading or typing stays exactly as it is

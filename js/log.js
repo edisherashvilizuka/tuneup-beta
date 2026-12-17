@@ -96,7 +96,7 @@ function moodDots(sel, action) { return '<div class="moodgrid">' + Object.keys(M
 export function checkinCard() {
   const ci = oneOf(S.today.logs || [], 'checkin');
   return '<div class="card moodcard" data-ev="mood" data-v="' + (ci ? Number(ci.value) : 0) + '"><div class="row between"><div class="h3">' + t('How was today?') + '</div>' + (ci ? '<span class="link small" onclick="A.checkinSheet()">' + t('Edit') + '</span>' : '') + '</div>' + moodDots(ci ? Number(ci.value) : 0, 'quickMood') +
-    (ci ? (ci.note || (ci.attachments || []).length ? '<div class="mute">' + esc(ci.note) + attHtml(ci.attachments) + '</div>' : '<span class="link" style="align-self:flex-start" onclick="A.checkinSheet()">' + I.plus + ' ' + (isSolo() ? t('Add a note') : t('Add a line for your coach')) + '</span>') : '<div class="mute small">' + (isSolo() ? t('One tap saves it — Tune uses it for your next week.') : t('One tap saves it — your coach sees it.')) + '</div>') + '</div>';
+    (ci ? (ci.note || (ci.attachments || []).length ? '<div class="mute" role="button" tabindex="0" style="cursor:pointer" onclick="A.checkinSheet()">' + esc(ci.note) + attHtml(ci.attachments) + '</div>' : '<span class="link" style="align-self:flex-start" onclick="A.checkinSheet()">' + I.plus + ' ' + (isSolo() ? t('Add a note') : t('Add a line for your coach')) + '</span>') : '<div class="mute small">' + (isSolo() ? t('One tap saves it — Tune uses it for your next week.') : t('One tap saves it — your coach sees it.')) + '</div>') + '</div>';
 }
 export function logCards() { return foodCard() + dayTiles() + checkinCard(); }
 

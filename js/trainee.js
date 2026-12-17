@@ -15,7 +15,6 @@ import { foodCard, dayTiles, checkinCard } from './log.js';
 import { pushCard, pushRow } from './push.js';
 import { guideCard, guideRow } from './guide.js';
 import { loadUnread, loadChatIndex } from './chat.js';
-import { tuneButton } from './tune.js';
 import { loadHistory, streakChip, recapCard, nudgeRow } from './habits.js';
 import { tickNow } from './motion.js';
 import { loadBilling, billingCard, billingRow, plusLocked, plusLockCard } from './billing.js';
@@ -92,7 +91,7 @@ function coachCard() {
 function greeting() { const h = new Date().getHours(); return h < 5 ? 'Good evening, {name}' : h < 12 ? 'Good morning, {name}' : h < 18 ? 'Good afternoon, {name}' : 'Good evening, {name}'; }
 SCREENS.home = () => {
   const p = S.pair; const active = p && p.status === 'active'; const solo = isSolo();
-  const head = '<div class="tophead"><div class="grow"><div class="eyebrow">' + fmtDate(Date.now(), 'full') + '</div><div class="h1">' + t(greeting(), { name: firstName(S.me.name) }) + '</div></div>' + (active ? tuneButton() : '') + bell() + '</div>';
+  const head = '<div class="tophead"><div class="grow"><div class="eyebrow">' + fmtDate(Date.now(), 'full') + '</div><div class="h1">' + t(greeting(), { name: firstName(S.me.name) }) + '</div></div>' + bell() + '</div>';   // 17 Dec: Tune lives in the tab bar orb now
   const noPlan = solo ? programCard() : coachCard() + '<div class="card soft"><div class="h3">' + t('You are paired with {name}', { name: firstName((p && p.coach || {}).name) }) + '</div><div class="mute">' + t('Your weekly plan will appear here as soon as your coach sets it up. You can already log your day below.') + '</div></div>';
   const body = head + requestCard() + billingCard() + (active ? (guideCard() || pushCard()) : '') +
     // Tune Up Plus (hidden unless payments are on for this account): after the free trial the program pauses — the card on top says why
