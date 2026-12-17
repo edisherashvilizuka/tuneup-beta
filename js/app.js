@@ -112,13 +112,22 @@ if (isNative) {
 (function fitViewport() {
   const vv = window.visualViewport; if (!vv) return; const r = document.documentElement.style; let tm = 0, last = '';
   const typing = () => { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest && a.closest('#app') ? a : null; };
-  const show = (el) => { if (!el || !el.isConnected) return; const b = el.getBoundingClientRect(); const top = 56, bottom = vv.height - 16; if (b.top < top || b.bottom > bottom) { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); } } };
+  // the nearest box that scrolls; the field is kept clear of the screen's edges and of any sticky bar of its sheet
+  const scroller = (el) => { for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) { const o = getComputedStyle(n).overflowY; if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight + 1) return n; } return null; };
+  const show = (el) => {
+    if (!el || !el.isConnected) return; const b = el.getBoundingClientRect(); const top = 56; let bottom = vv.height - 16;
+    const sh = el.closest('.sheet'); if (sh) sh.querySelectorAll('.sheet-foot,.sug-foot').forEach(f => { if (!f.contains(el) && getComputedStyle(f).position === 'sticky') bottom = Math.min(bottom, f.getBoundingClientRect().top - 10); });
+    if (b.top >= top && b.bottom <= bottom) return;
+    const sc = scroller(el); const dy = b.bottom > bottom ? Math.min(b.bottom - bottom + 8, b.top - top) : b.top - top - 8;
+    if (sc) { try { sc.scrollBy({ top: dy, behavior: 'smooth' }); } catch (e) { sc.scrollTop += dy; } } else { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); } }
+  };
   const settle = () => {
     if (Math.abs(vv.scale - 1) > 0.01) { r.removeProperty('--vvh'); r.removeProperty('--vvtop'); last = ''; return; }
     if (window.scrollY || vv.offsetTop) { try { window.scrollTo(0, 0); } catch (e) {} }
     requestAnimationFrame(() => {
       const h = Math.round(vv.height) + 'px', top = Math.round(Math.max(0, vv.offsetTop)) + 'px';
       if (h + top !== last) { r.setProperty('--vvh', h); r.setProperty('--vvtop', top); last = h + top; }
+      document.documentElement.classList.toggle('kb', vv.height < window.innerHeight - 120);   // the phone keyboard is open
       const a = typing(); if (a) requestAnimationFrame(() => show(a));
     });
   };

@@ -21,8 +21,8 @@ function fail(e) { toast(t('Could not save — try again'), 'err'); }
 // two-tap confirm for small destructive buttons: the first tap asks, the second (within 4 s) does it
 export function armed(el, label) {
   if (el.dataset.armed) return true;
-  el.dataset.armed = '1'; const old = el.innerHTML; el.innerHTML = '<span class="small" style="font-weight:700;color:var(--a-red);white-space:nowrap">' + esc(label) + '</span>'; el.style.width = 'auto';
-  setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.innerHTML = old; el.style.width = ''; } }, 4000);
+  el.dataset.armed = '1'; const old = el.innerHTML; el.innerHTML = '<span class="small" style="font-weight:700;color:var(--a-red);white-space:nowrap">' + esc(label) + '</span>'; el.classList.add('armed');   // 17 Dec QA: the question did not fit the small round button (Georgian "წავშალო?")
+  setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.innerHTML = old; el.classList.remove('armed'); } }, 4000);
   return false;
 }
 // the last weigh-in before today (for the "are you sure?" check)
@@ -82,7 +82,7 @@ function weightDelta() {
   return '<small class="delta">' + (d > 0 ? '+' : '−') + Math.abs(d) + ' ' + t('this week') + '</small>';
 }
 export function dayTiles() {
-  const L = S.today.logs || []; const water = sumDay(L, 'water'); const steps = oneOf(L, 'steps'), weight = oneOf(L, 'weight');
+  const L = S.today.logs || []; const water = waterNow(); const steps = oneOf(L, 'steps'), weight = oneOf(L, 'weight');
   const lastW = weight ? null : (S.hist35 || []).filter(l => l.kind === 'weight').sort((a, b) => a.day < b.day ? 1 : -1)[0];
   const glass = tg('water_ml') || 2000;   // the tile fills like a glass even when the coach set no water target (2 L as the picture's scale)
   return '<div class="dtiles">' +
@@ -255,8 +255,30 @@ A.saveFood = async () => {
 A.delLog = async (id, el) => { if (el && !armed(el, t('Remove?'))) return; try { await db.deleteLog(id); await reloadToday(); } catch (e) { fail(e); } };
 
 // ---- water
-A.addWater = async (ml) => { rippleNow('.dtile'); try { await db.addLog(S.me.id, S.today.day, 'water', ml); track('log', { kind: 'water' }); await reloadToday(); } catch (e) { fail(e); } };
-A.undoWater = async () => { const w = (S.today.logs || []).filter(l => l.kind === 'water').pop(); if (!w) return; try { await db.deleteLog(w.id); await reloadToday(); } catch (e) { fail(e); } };
+// 17 Dec QA: water +250 and "−" each waited for the server, and quick taps lagged. Every tap now shows at once; the
+// saves go out together once the taps stop (0.45 s), and the screen is redrawn once after they are saved.
+const WQ = { add: [], del: 0, fly: [], gone: [], t: 0, run: Promise.resolve() };
+const savedWater = () => (S.today.logs || []).filter(l => l.kind === 'water' && !WQ.gone.includes(l.id));
+export function waterNow() {
+  const list = savedWater().map(l => Number(l.value) || 0).concat(WQ.fly, WQ.add);
+  return list.slice(0, Math.max(0, list.length - WQ.del)).reduce((a, b) => a + b, 0);
+}
+function waterLater() { clearTimeout(WQ.t); WQ.t = setTimeout(() => { WQ.run = WQ.run.then(flushWater); }, 450); rerender(); }
+A.addWater = (ml) => { rippleNow('.dtile'); WQ.add.push(ml); track('log', { kind: 'water' }); waterLater(); };
+A.undoWater = () => {
+  if (WQ.add.length) WQ.add.pop(); else if (savedWater().length + WQ.fly.length > WQ.del) WQ.del++; else return;
+  waterLater();
+};
+async function flushWater() {
+  if (!WQ.add.length && !WQ.del) return;
+  const saved = (S.today.logs || []).filter(l => l.kind === 'water');
+  const del = Math.min(WQ.del, saved.length); const gone = saved.slice(saved.length - del); const add = WQ.add.splice(0);
+  WQ.del -= del; WQ.gone = gone.map(l => l.id); WQ.fly = add;
+  try { await Promise.all(gone.map(l => db.deleteLog(l.id)).concat(add.map(ml => db.addLog(S.me.id, S.today.day, 'water', ml)))); }
+  catch (e) { fail(e); }
+  try { S.today.logs = await db.logsForDay(S.me.id, S.today.day); } catch (e) {}
+  WQ.gone = []; WQ.fly = []; rerender();
+}
 
 // ---- steps / weight (one value per day)
 A.numSheet = (kind) => {
@@ -302,14 +324,14 @@ A.checkinSheet = () => {
 };
 A.quickMood = async (k) => {
   const cur = oneOf(S.today.logs || [], 'checkin'); const first = !cur; moodNow(k);
-  try { await db.setDayLog(S.me.id, S.today.day, 'checkin', k, cur ? cur.note : '', cur ? cur.attachments : []); track('log', { kind: 'checkin' }); await reloadToday(); toast(t('Saved')); }
+  try { await db.setCheckin(S.me.id, S.today.day, { value: k }); track('log', { kind: 'checkin' }); await reloadToday(); toast(t('Saved')); }
   catch (e) { rerender(); fail(e); }
 };
 A.pickMood = (k) => { S.draft.mood = k; const el = document.getElementById('moods'); if (el) { el.innerHTML = moodDots(k, 'pickMood'); const on = el.querySelector('.md.on'); if (on) on.classList.add('burst'); buzz(); } };
 A.saveCheckin = async () => {
   if (!S.draft.mood) { toast(t('Pick how your day was.'), 'err'); return; }
   busy(true);
-  try { const atts = await saveAttachments('ci_att', S.pair && S.pair.id ? S.pair.id + '/checkin' : 'tune/' + S.me.id + '/checkin'); await db.setDayLog(S.me.id, S.today.day, 'checkin', S.draft.mood, val('ci_note'), atts); clearDraft('ci_note'); track('log', { kind: 'checkin', photos: atts.length }); closeSheet(); toast(t('Saved — see you tomorrow')); await reloadToday(); }
+  try { const atts = await saveAttachments('ci_att', S.pair && S.pair.id ? S.pair.id + '/checkin' : 'tune/' + S.me.id + '/checkin'); await db.setCheckin(S.me.id, S.today.day, { value: S.draft.mood, note: val('ci_note'), attachments: atts }); clearDraft('ci_note'); track('log', { kind: 'checkin', photos: atts.length }); closeSheet(); toast(t('Saved — see you tomorrow')); await reloadToday(); }
   catch (e) { busy(false); fail(e); }
 };
 

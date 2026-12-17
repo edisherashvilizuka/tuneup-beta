@@ -149,6 +149,14 @@ export async function setDayLog(traineeId, day, kind, value, note, attachments) 
   await q(sb.from('logs').delete().eq('trainee_id', traineeId).eq('day', day).eq('kind', kind));
   if (value != null) return q(sb.from('logs').insert({ trainee_id: traineeId, day, kind, value, note: note || '', attachments: attachments || [] }).select(LOG_COLS).single());
 }
+// 17 Dec QA: a check-in photo vanished — a mood tap on Today rewrote the day's check-in from data loaded before the
+// photo was saved. A check-in is now changed in place: only the fields given are written; a new day inserts a row.
+export async function setCheckin(traineeId, day, f) {
+  const up = {}; ['value', 'note', 'attachments'].forEach(k => { if (f[k] !== undefined) up[k] = f[k]; });
+  const rows = await q(sb.from('logs').update(up).eq('trainee_id', traineeId).eq('day', day).eq('kind', 'checkin').select('id'));
+  if (rows && rows.length) return rows;
+  return q(sb.from('logs').insert({ trainee_id: traineeId, day, kind: 'checkin', value: f.value, note: f.note || '', attachments: f.attachments || [] }));
+}
 export async function deleteLog(id) { return q(sb.from('logs').delete().eq('id', id)); }
 export async function logsForTrainees(ids, from, to) { return q(sb.from('logs').select(LOG_COLS).in('trainee_id', ids).gte('day', from).lte('day', to)); }
 export async function targetsForPairs(ids) { return q(sb.from('targets').select('*').in('pair_id', ids)); }

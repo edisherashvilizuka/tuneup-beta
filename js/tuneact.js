@@ -160,7 +160,7 @@ const RUN = {
   async log_water(d, uid, day) { await db.addLog(uid, day, 'water', d.ml); await todayReload(); },
   async log_steps(d, uid, day) { await db.setDayLog(uid, day, 'steps', d.v); await todayReload(); },
   async log_weight(d, uid, day) { await db.setDayLog(uid, day, 'weight', d.v); await todayReload(); try { const r = await db.updateTraineeProfile(uid, { weight_kg: d.v }); S.traineeProfile = Object.assign({}, S.traineeProfile, { weight_kg: d.v }, r || {}); } catch (e) {} },
-  async log_checkin(d, uid, day) { await db.setDayLog(uid, day, 'checkin', d.m, d.note); await todayReload(); },
+  async log_checkin(d, uid, day) { await db.setCheckin(uid, day, d.note ? { value: d.m, note: d.note } : { value: d.m }); await todayReload(); },   // 17 Dec QA: never drops the day's photos
   async tick_exercise(d, uid, day) { await db.setExerciseDone(uid, day, d.id, d.done); await todayReload(); },
   async remove_log(d) { await db.deleteLog(d.id); await todayReload(); },
   async send_message(d, uid) {

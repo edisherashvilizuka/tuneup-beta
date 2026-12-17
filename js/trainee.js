@@ -103,9 +103,17 @@ SCREENS.home = () => {
 
 A.planDay = (d) => { S.planDay = d; rerender(); };
 A.tickAll = async () => {
+  // 17 Dec QA: "Tick all done" waited for every save one after another before anything showed. Now every row ticks at
+  // once, the saves go together, and the screen is redrawn once at the end (same rules as single ticks).
   const done = doneSet(); const todo = itemsFor(weekdayOf()).filter(i => !done.has(i.id)); if (!todo.length) return;
-  try { for (const i of todo) await db.setExerciseDone(S.me.id, S.today.day, i.id, true); S.today.logs = await db.logsForDay(S.me.id, S.today.day); rerender(); toast(t('Workout done — nice work!')); }
-  catch (e) { toast(t('Could not save — try again'), 'err'); }
+  todo.forEach(i => { PENDING[i.id] = true; tickNow(i.id, true); }); syncWorkoutCount(); rerender(); ticking++;
+  let ok = true;
+  try { await Promise.all(todo.map(i => db.setExerciseDone(S.me.id, S.today.day, i.id, true))); }
+  catch (e) { ok = false; todo.forEach(i => { delete PENDING[i.id]; }); toast(t('Could not save — try again'), 'err'); }
+  if (--ticking) return;
+  try { S.today.logs = await db.logsForDay(S.me.id, S.today.day); } catch (e) {}
+  if (ticking) return;
+  Object.keys(PENDING).forEach(k => delete PENDING[k]); rerender(); if (ok) toast(t('Workout done — nice work!'));
 };
 SCREENS.plan = () => {
   if (isSolo() && plusLocked()) return { title: t('Plan'), body: plusLockCard('program') };   // Tune Up Plus, after the free trial (hidden unless payments are on)
