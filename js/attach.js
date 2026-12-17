@@ -33,7 +33,7 @@ A.attPick = async (id, input) => {
     if (list.length >= MAX_FILES) { toast(t('Up to {n} files per message', { n: MAX_FILES }), 'err'); break; }
     try { list.push(await prepare(f, id)); } catch (e) { toast(e.message || t('Could not read the file'), 'err'); }
   }
-  renderPending(id); A.attChanged && A.attChanged(id);
+  renderPending(id); A.attChanged && A.attChanged(id); A.cinGrow(document.getElementById(id));
   const err = document.getElementById('err'); if (err && list.length) err.textContent = '';   // a step's "add a photo" warning goes once a file is in
 };
 A.attDrop = (id, i) => { pending(id).splice(i, 1); renderPending(id); A.attChanged && A.attChanged(id); };
@@ -93,7 +93,7 @@ export function attHtml(atts) {
   if (!atts || !atts.length) return '';
   return '<div class="atts">' + atts.map(a => {
     const u = urlOf(a.path);
-    if (isImg(a.type)) return u ? '<a href="' + u + '" target="_blank" rel="noopener" class="att img"><img src="' + u + '" alt="' + esc(a.name || '') + '" loading="lazy"' + (a.w && a.h ? ' style="aspect-ratio:' + a.w + '/' + a.h + '"' : '') + '></a>' : '<span class="att img ph">' + I.camera + '</span>';
+    if (isImg(a.type)) return u ? '<button type="button" class="att img" onclick="event.stopPropagation();A.viewPhoto(\'' + esc(a.path) + '\')"><img src="' + u + '" alt="' + esc(a.name || '') + '" loading="lazy"' + (a.w && a.h ? ' style="aspect-ratio:' + a.w + '/' + a.h + '"' : '') + '></button>' : '<span class="att img ph">' + I.camera + '</span>';
     return '<a ' + (u ? 'href="' + u + '" target="_blank" rel="noopener"' : '') + ' class="att file">' + I.file + '<span class="grow"><span class="n">' + esc(a.name || 'file') + '</span><span class="s">' + fmtSize(a.size || 0) + '</span></span></a>';
   }).join('') + '</div>';
 }
@@ -105,15 +105,43 @@ export function loadDraft(id) { try { return localStorage.getItem(draftKey(id)) 
 export function clearDraft(id) { try { localStorage.removeItem(draftKey(id)); } catch (e) {} }
 function keepDraftText(id, v) { try { if (v && v.trim()) localStorage.setItem(draftKey(id), v.slice(0, 4000)); else localStorage.removeItem(draftKey(id)); } catch (e) {} }
 A.draftIn = (id, el) => keepDraftText(id, el.value);
-// ---- the composer: [📎] [🎤] [ input ] [send]
+// ---- the composer: [📎] [🎤] [ text ] [send / stop]
+// 17 Dec QA (iPhone): the keyboard's "send" key sat next to the space bar and sent half-written messages. Like the
+// Claude / ChatGPT apps now: the box grows with the text (up to ~5 lines), the keyboard's return key makes a new line
+// on phones (only the send button sends), Enter sends on a computer (Shift+Enter = new line). The send button is
+// faint while the box is empty, and opts.busy turns it into a Stop button (Tune while it is answering).
+export const touchKeyboard = () => { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
 export function composerHtml(id, opts) {
-  const o = opts || {};
+  const o = opts || {}; const draft = loadDraft(id);
+  const sendBtn = o.busy && o.stop
+    ? '<button type="button" class="send stop" id="' + id + '_send" onclick="' + o.stop + '" aria-label="' + esc(t('Stop')) + '">' + I.stop + '</button>'
+    : '<button type="button" class="send' + (draft.trim() || pending(id).length ? '' : ' empty') + '" id="' + id + '_send" onclick="' + o.send + '" aria-label="' + esc(t('Send')) + '">' + I.send + '</button>';
   return '<div class="pend-row" id="' + id + '_pend" style="display:none"></div>' +
     '<div class="composer"><button type="button" class="side" onclick="document.getElementById(\'' + id + '_file\').click()" aria-label="' + esc(t('Attach a photo or file')) + '">' + I.clip + '</button>' +
     '<button type="button" class="side" id="' + id + '_mic" onclick="A.voice(\'' + id + '\')" aria-label="' + esc(t('Voice note')) + '">' + I.mic + '</button>' +
-    '<input id="' + id + '" placeholder="' + esc(o.placeholder || '') + '" autocomplete="off" maxlength="' + (o.maxlength || 2000) + '" value="' + esc(loadDraft(id)) + '" oninput="A.draftIn(\'' + id + '\',this)" enterkeyhint="send">' +
-    '<button type="button" onclick="' + o.send + '" aria-label="' + esc(t('Send')) + '">' + I.send + '</button></div>' + pickHtml(id, o);
+    '<textarea id="' + id + '" rows="1" class="cin" placeholder="' + esc(o.placeholder || '') + '" autocomplete="off" maxlength="' + (o.maxlength || 2000) + '" oninput="A.draftIn(\'' + id + '\',this);A.cinGrow(this)" enterkeyhint="' + (touchKeyboard() ? 'enter' : 'send') + '">' + esc(draft) + '</textarea>' +
+    sendBtn + '</div>' + pickHtml(id, o);
 }
+// grow the box with its text; the send button wakes up when there is something to send
+A.cinGrow = (el) => {
+  if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 132) + 'px';
+  const b = document.getElementById(el.id + '_send'); if (b && !b.classList.contains('stop')) b.classList.toggle('empty', !el.value.trim() && !pending(el.id).length);
+};
+// Enter: sends on a computer, new line on a phone; never while typing with an input method (Georgian / Japanese etc.)
+export function composerKeys(id, send) {
+  const el = document.getElementById(id); if (!el) return;
+  A.cinGrow(el);
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touchKeyboard()) { e.preventDefault(); send(); } });
+}
+
+// ---- photos open inside the app, full screen (17 Dec QA: a saved check-in photo could not be opened)
+A.viewPhoto = (path) => {
+  const u = urlOf(path); if (!u) return;
+  const v = document.createElement('div'); v.className = 'pviewer'; v.setAttribute('role', 'dialog');
+  v.innerHTML = '<img src="' + esc(u) + '" alt=""><button type="button" class="pvx" aria-label="' + esc(t('Close')) + '">' + I.x + '</button>';
+  v.onclick = () => v.remove(); document.body.appendChild(v);
+  const key = e => { if (e.key === 'Escape') { v.remove(); document.removeEventListener('keydown', key); } }; document.addEventListener('keydown', key);
+};
 
 // ---- voice notes: speech → words into the field. ONE path for every field (chat, Tune, Add food, notes, forms).
 // Georgian (16 Nov QA): OpenAI's transcription returned almost nothing for longer Georgian notes, so when the app is in
@@ -239,7 +267,7 @@ export function attachBlock(id, existing, opts) {
 }
 function attachInner(id) {
   const kept = KEEP[id] || [];
-  return (kept.length ? '<div class="kept">' + kept.map((a, i) => '<span class="pend">' + (urlOf(a.path) ? '<img src="' + urlOf(a.path) + '" alt="">' : '<span class="pfile">' + I.camera + '</span>') + '<span class="pn">' + esc(a.name || '') + '</span><button type="button" class="px" onclick="A.attKeepDrop(\'' + id + '\',' + i + ')" aria-label="' + esc(t('Remove')) + '">' + I.x + '</button></span>').join('') + '</div>' : '') +
+  return (kept.length ? '<div class="kept">' + kept.map((a, i) => '<span class="pend">' + (urlOf(a.path) ? '<img src="' + urlOf(a.path) + '" alt="" onclick="A.viewPhoto(\'' + esc(a.path) + '\')" style="cursor:zoom-in">' : '<span class="pfile">' + I.camera + '</span>') + '<span class="pn">' + esc(a.name || '') + '</span><button type="button" class="px" onclick="A.attKeepDrop(\'' + id + '\',' + i + ')" aria-label="' + esc(t('Remove')) + '">' + I.x + '</button></span>').join('') + '</div>' : '') +
     '<div class="pend-row in" id="' + id + '_pend"' + (pending(id).length ? '' : ' style="display:none"') + '>' + pendingHtml(id) + '</div>' +
     '<span class="link" onclick="document.getElementById(\'' + id + '_file\').click()">' + I.camera + ' ' + t('Add a photo') + '</span>';
 }

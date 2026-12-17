@@ -4,7 +4,7 @@ import { t, esc, fmtDate, fmtTime, fmtDay, firstName, isoDate } from './i18n.js'
 import { SCREENS, A, I, go, root, rerender, toast, sheet, closeSheet, field, val, busy, avatar, empty, cur, track } from './ui.js';
 import * as db from './db.js';
 import { S, coachPair } from './state.js';
-import { composerHtml, pending, clearPending, uploadPending, resolveUrls, attHtml, renderPending, stopVoice, attachBlock, saveAttachments, scopePending, clearDraft } from './attach.js';
+import { composerKeys, composerHtml, pending, clearPending, uploadPending, resolveUrls, attHtml, renderPending, stopVoice, attachBlock, saveAttachments, scopePending, clearDraft } from './attach.js';
 
 // ---- pairs this person can chat in
 function myPairs() {
@@ -49,7 +49,7 @@ SCREENS.thread = ({ id }) => {
   return { title: p.name, lead: avatar(p.name, p.uid), sub: S.me.role === 'coach' ? (p.trial ? t('Trial') : t('Client')) : [p.trial ? t('Your coach (trial)') : t('Your coach'), cpp && cpp.gym].filter(Boolean).join(' · '), tabs: false, body,
     footer: composerHtml('msg', { placeholder: t('Write a message'), send: "A.sendMsg('" + id + "')" }),
     after: async () => {
-      const inp = document.getElementById('msg'); if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') A.sendMsg(id); }); renderPending('msg');
+      composerKeys('msg', () => A.sendMsg(id)); renderPending('msg');
       if (!th) { try { await loadThread(id); } catch (e) { toast(t('Could not load — try again'), 'err'); return; } if (onThread()) rerender(); return; }
       scrollChat();
       clearInterval(pollT); pollT = setInterval(() => { if (!onThread()) { clearInterval(pollT); return; } pollThread(id); }, 8000);

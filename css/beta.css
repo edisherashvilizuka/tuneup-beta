@@ -639,4 +639,19 @@ button.armed,.armed{width:auto!important;min-width:0!important;padding:0 12px!im
 /* 17 Dec QA (iPhone): while the keyboard is open, the sticky Save / "Log all" bars sit at the end of the sheet instead
    of floating over the fields (they jumped and covered the steppers and the note) */
 html.kb .sheet-foot,html.kb .sug-foot{position:static;box-shadow:none}
+/* 17 Dec QA: composer like the Claude / ChatGPT apps — growing box, buttons sit at the bottom, faint send, Stop */
+.composer{align-items:flex-end}
+.composer .side{align-self:flex-end;margin-bottom:2px}
+.composer textarea.cin{flex:1;min-width:0;resize:none;padding:11px 15px;border-radius:22px;border:1.5px solid var(--a-line);background:var(--a-bg);font:inherit;font-size:16px;line-height:1.35;max-height:132px;overflow-y:auto;color:var(--a-ink)}
+.composer textarea.cin:focus{outline:none;border-color:var(--a-ink2,var(--a-ink))}
+.composer button.send{transition:opacity .15s,transform .15s}
+.composer button.send.empty{opacity:.35}
+.composer button.send.stop{background:var(--a-ink);color:var(--a-card)}
+/* photos open full screen inside the app */
+.pviewer{position:fixed;inset:0;z-index:9999;background:rgba(14,12,10,.94);display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 48px) 12px calc(env(safe-area-inset-bottom,0px) + 24px);animation:fadeIn .18s ease}
+.pviewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
+.pviewer .pvx{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center}
+button.att.img{padding:0;border:0;background:none;display:block;cursor:zoom-in}
+.attblock .pend img{width:56px;height:56px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 

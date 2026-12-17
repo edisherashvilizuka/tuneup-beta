@@ -11,7 +11,7 @@ import { S, coachPair } from './state.js';
 import { track } from './chat.js';
 import { loadTuneData, traineeContext, coachContext } from './tunectx.js';
 import { prepare, run } from './tuneact.js';
-import { composerHtml, pending, clearPending, uploadPending, resolveUrls, attHtml, renderPending, dataUrlOf, stopVoice, scopePending, clearDraft } from './attach.js';
+import { touchKeyboard, composerKeys, composerHtml, pending, clearPending, uploadPending, resolveUrls, attHtml, renderPending, dataUrlOf, stopVoice, scopePending, clearDraft } from './attach.js';
 
 const STALE_MS = 2 * 3600 * 1000;           // a proposal older than this (or followed by a newer question) can no longer be confirmed
 function tuneState() { S.tune = S.tune || { msgs: [], busy: false, loaded: false }; return S.tune; }
@@ -80,9 +80,9 @@ SCREENS.tune = (params) => {
   const body = '<div class="chat">' + (st.loaded ? saved : '') + '<div class="msg them">' + esc(intro) + '</div>' + exHtml + st.msgs.map(m => bubble(st, m)).join('') +
     (!st.loaded ? thinking(t('Loading…')) : '') + (st.busy ? thinking(t('Tune is thinking…')) : '') + '</div>';
   return { title: 'Tune', sub: name ? t('about {name}', { name: firstName(name) }) : t('Your assistant'), tabs: false, body,
-    footer: composerHtml('tq', { placeholder: t('Write to Tune'), maxlength: 1000, send: 'A.askTune(' + (client ? "'" + client + "'" : '') + ')' }),
+    footer: composerHtml('tq', { placeholder: t('Write to Tune'), maxlength: 1000, send: 'A.askTune(' + (client ? "'" + client + "'" : '') + ')', busy: st.busy, stop: 'A.stopTune()' }),
     after: async () => {
-      const inp = document.getElementById('tq'); if (inp) { inp.addEventListener('keydown', e => { if (e.key === 'Enter') A.askTune(client); }); if (!st.busy && st.msgs.length && st.focusInput) { inp.focus(); st.focusInput = false; } } renderPending('tq');
+      const inp = document.getElementById('tq'); if (inp) { composerKeys('tq', () => A.askTune(client)); if (!st.busy && st.msgs.length && st.focusInput && !touchKeyboard()) { inp.focus(); st.focusInput = false; } } renderPending('tq');
       const b = document.getElementById('body'); if (b) b.scrollTop = b.scrollHeight;
       if (!st.loaded && !st.loading) { st.loading = true; try { st.msgs = (await db.tuneHistory(60)).reverse(); await resolveUrls(st.msgs); } catch (e) { st.msgs = []; } st.loaded = true; st.loading = false; if (cur().name === 'tune') rerender(); }
     } };
@@ -95,7 +95,7 @@ async function saveMsg(role, content, actions, attachments) { try { return await
 A.askTune = async (client) => {
   const st = tuneState(); const inp = document.getElementById('tq'); const q = (inp ? inp.value : '').trim(); const files = pending('tq').slice();
   if ((!q && !files.length) || st.busy || !st.loaded) return;
-  stopVoice(true); inp.value = ''; clearDraft('tq'); st.busy = true; st.focusInput = true;
+  stopVoice(true); inp.value = ''; clearDraft('tq'); st.busy = true; st.focusInput = true; const req = st.req = (st.req || 0) + 1;   // 17 Dec QA: Stop drops this request's answer
   // what the model gets: the shrunk picture / the PDF itself; what history keeps: the uploaded file
   let sent = [];
   try { sent = await Promise.all(files.map(async f => ({ kind: f.type === 'application/pdf' ? 'pdf' : 'image', media_type: f.type, name: f.name, data: (await dataUrlOf(f)).split(',')[1] }))); }
@@ -110,6 +110,7 @@ A.askTune = async (client) => {
     const D = await loadTuneData(S.me.role === 'coach' ? client : null);
     const ctx = S.me.role === 'coach' ? coachContext(D) : traineeContext(D);
     const res = await db.askTune({ context: ctx.text, lang: LANG.cur, messages: todaysTurns(st), attachments: sent });
+    if (st.stopped === req) return;                     // the person pressed Stop: the answer (and anything it would do) is dropped
     if (sent.length) track('attach', { where: 'tune', n: sent.length, kind: sent[0].kind });
     const acts = (res.actions || []).map(a => prepare(a, ctx.refs));
     for (const a of acts) if (a.status === 'auto') { try { await run(a); } catch (e) { a.status = 'failed'; a.err = e.message; } }
@@ -118,11 +119,18 @@ A.askTune = async (client) => {
     reply = await saveMsg('assistant', text || '…', acts); reply.content = text;
     track('tune', { role: S.me.role, actions: acts.length, auto: done.length, pending: acts.filter(a => a.status === 'pending').length });
     if (done.length) toast(t('Done') + ': ' + summary(done));
-  } catch (e) { reply = { id: 'local' + Date.now(), role: 'assistant', content: (e && e.message) || t('Tune could not answer — try again'), actions: [], created_at: new Date().toISOString(), failed: true }; }
+  } catch (e) { if (st.stopped === req) return; reply = { id: 'local' + Date.now(), role: 'assistant', content: (e && e.message) || t('Tune could not answer — try again'), actions: [], created_at: new Date().toISOString(), failed: true }; }
   st.msgs.push(reply); if (st.msgs.length > 80) st.msgs = st.msgs.slice(-80);
   st.busy = false; if (cur().name === 'tune') rerender();
 };
 
+// Stop (17 Dec QA, like the Claude / ChatGPT apps): Tune stops at once; what it was about to answer or do is dropped,
+// and the conversation says so (the model sees it next time too)
+A.stopTune = async () => {
+  const st = tuneState(); if (!st.busy) return; st.stopped = st.req; st.busy = false;
+  st.msgs.push({ id: 'local-stop', role: 'assistant', content: t('Stopped.'), actions: [], created_at: new Date().toISOString() }); rerender();
+  const m = await saveMsg('assistant', t('Stopped.'), []); const i = st.msgs.findIndex(x => x.id === 'local-stop'); if (i >= 0) st.msgs[i] = m;
+};
 function findAct(id, i) { const st = tuneState(); const m = st.msgs.find(x => x.id === id); return m && m.actions && m.actions[i] ? { st, m, a: m.actions[i] } : null; }
 async function confirmOne(f) {
   if (!liveCard(f.st, f.m, f.a)) return false;

@@ -252,7 +252,7 @@ A.saveFood = async () => {
   try { await db.addLog(S.me.id, S.today.day, 'food', isNaN(kcal) ? 0 : kcal, { protein_g: isNaN(prot) ? null : prot, carbs_g: isNaN(carb) ? null : carb, fat_g: isNaN(fat) ? null : fat, note: val('fd_note') }); track('log', { kind: 'food', how: 'manual' }); closeSheet(); await reloadToday(); }
   catch (e) { busy(false); fail(e); }
 };
-A.delLog = async (id, el) => { if (el && !armed(el, t('Remove?'))) return; try { await db.deleteLog(id); await reloadToday(); } catch (e) { fail(e); } };
+A.delLog = async (id, el) => { if (el && !armed(el, t('Remove?'))) return; const keep = S.today.logs; S.today.logs = (S.today.logs || []).filter(l => l.id !== id); rerender(); try { await db.deleteLog(id); await reloadToday(); } catch (e) { S.today.logs = keep; rerender(); fail(e); } };   // 17 Dec QA: gone at once
 
 // ---- water
 // 17 Dec QA: water +250 and "−" each waited for the server, and quick taps lagged. Every tap now shows at once; the
