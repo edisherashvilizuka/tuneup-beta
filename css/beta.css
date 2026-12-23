@@ -654,18 +654,11 @@ html.kb .sheet-foot,html.kb .sug-foot{position:static;box-shadow:none}
 button.att.img{padding:0;border:0;background:rgba(0,0,0,.06);display:block;width:100%;max-width:240px;cursor:zoom-in;text-align:left}   /* 17 Dec QA: a button shrinks to its content, so the 100%-wide picture had no width and vanished */
 .attblock .pend img{width:56px;height:56px}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
-/* 17 Dec (Zuka, option B): the main toggle — a raised Tune orb in the middle of the tab bar; a dark App orb inside Tune */
-.tabbar.orbbar{display:grid;grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr);align-items:start;justify-content:stretch;padding-left:4px;padding-right:4px}
-.tabbar.orbbar .tside{display:flex;justify-content:space-around;min-width:0}
-.tabbar.orbbar .tside button{width:auto;min-width:0;flex:1 1 0;max-width:80px;font-size:10.5px;padding-left:1px;padding-right:1px;white-space:nowrap}
-.worldorb{overflow:visible;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.worldorb .orb{width:62px;height:62px;margin-top:-30px;border-radius:50%;display:grid;place-items:center;background:var(--c-tune);color:#fff;border:5px solid var(--a-card);box-shadow:0 8px 20px color-mix(in srgb,var(--c-tune) 45%,transparent);transition:transform .15s}
-.worldorb .orb svg{width:28px;height:28px}
-.worldorb .lbl{font-size:11px;font-weight:800;color:var(--c-tune)}
-.worldorb:active .orb{transform:scale(.94)}
-.worldorb.app .orb{background:var(--a-ink);color:var(--a-card);box-shadow:0 8px 20px rgba(22,19,15,.3)}
-.worldorb.app .lbl{color:var(--a-ink)}
-.worldbar{flex:none;display:flex;justify-content:center;background:var(--a-card);padding:32px 0 calc(8px + env(safe-area-inset-bottom,0px))}
-.screen:has(>.worldbar) .composer{padding-bottom:6px!important}
-html.kb .worldbar{display:none}
-
+/* 23 Dec (Zuka): the main toggle — a tab stuck to the right edge, halfway down, same spot on every screen */
+.edgetab{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:35;width:38px;height:72px;padding:0 0 0 2px;border:2px solid var(--a-card);border-right:0;border-radius:20px 0 0 20px;background:var(--c-tune);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:-4px 6px 16px color-mix(in srgb,var(--c-tune) 45%,transparent);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s}
+.edgetab svg{width:28px;height:28px;flex:none}
+.edgetab span{font-size:9.5px;font-weight:800;line-height:1;letter-spacing:-.1px}
+.edgetab:active{transform:translateY(-50%) scale(.95)}
+.edgetab.app{background:var(--a-ink);color:var(--a-card);box-shadow:-4px 6px 16px rgba(22,19,15,.3)}
+.edgetab.app svg{width:20px;height:20px}
+html.kb .edgetab{display:none}

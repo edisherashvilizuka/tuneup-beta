@@ -62,5 +62,5 @@ export const KA18 = {
   'Stop': 'შეჩერება',
   'Stopped.': 'შევჩერდი.',
   'App': 'აპი',
-  'Back to the app': 'აპზე დაბრუნება'
+  'Back to the app': 'აპზე დაბრუნება',
 };
